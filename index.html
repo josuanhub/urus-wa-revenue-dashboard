@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>URUS — Revenue Router</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0b0b0b;color:#fff}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+h1{margin:0 0 10px}
+.kpi{display:flex;gap:15px;margin:20px 0}
+.card{flex:1;background:#111;border:1px solid #1f1f1f;border-radius:12px;padding:20px}
+.big{font-size:28px;font-weight:bold}
+.sub{color:#888;font-size:13px}
+.section{margin-top:25px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid #1f1f1f}
+.btn{background:gold;color:#000;padding:8px 12px;border:none;border-radius:8px;cursor:pointer}
+.btn2{background:#1f1f1f;color:#fff;padding:8px 12px;border:none;border-radius:8px;cursor:pointer}
+.tag{padding:4px 8px;border-radius:6px;font-size:12px}
+.hot{background:#ff4444} .warm{background:#ffaa00} .cold{background:#555}
+.table{margin-top:15px;border:1px solid #1f1f1f;border-radius:10px;overflow:hidden}
+.small{font-size:12px;color:#aaa}
+</style>
+</head>
+
+<body>
+<div class="wrap">
+
+<h1>💰 Revenue Router</h1>
+<div class="sub">A quién cerrar hoy. Sin ruido.</div>
+
+<!-- KPI -->
+<div class="kpi">
+  <div class="card">
+    <div class="sub">Listos para cerrar</div>
+    <div id="k_ready" class="big">0</div>
+  </div>
+  <div class="card">
+    <div class="sub">Valor estimado</div>
+    <div id="k_value" class="big">$0</div>
+  </div>
+  <div class="card">
+    <div class="sub">Requieren follow-up</div>
+    <div id="k_follow" class="big">0</div>
+  </div>
+</div>
+
+<!-- READY TO CLOSE -->
+<div class="section">
+  <h3>🔥 Ready to close</h3>
+  <div id="ready"></div>
+</div>
+
+<!-- FOLLOW UP -->
+<div class="section">
+  <h3>⚠️ Needs follow-up</h3>
+  <button class="btn2" onclick="runFollowUps()">Ejecutar follow-ups</button>
+  <div id="follow"></div>
+</div>
+
+<!-- ALL -->
+<div class="section">
+  <h3>📊 Todos los leads</h3>
+  <div id="all" class="table"></div>
+</div>
+
+</div>
+
+<script>
+const BACKEND = "https://urus-backend-production.up.railway.app"; // 👈 CAMBIA SI ES OTRO
+
+let leads = [];
+
+async function load() {
+  const res = await fetch(BACKEND + "/v1/wa/leads");
+  leads = await res.json();
+
+  render();
+}
+
+function render() {
+  const ready = leads.filter(l => l.status === "READY_TO_CALL");
+  const follow = leads.filter(l => l.status === "WAITING_INFO");
+
+  document.getElementById("k_ready").innerText = ready.length;
+  document.getElementById("k_follow").innerText = follow.length;
+
+  // valor estimado (puedes ajustar ticket)
+  const ticket = 700;
+  document.getElementById("k_value").innerText = "$" + (ready.length * ticket);
+
+  renderList("ready", ready, true);
+  renderList("follow", follow, false);
+  renderAll();
+}
+
+function renderList(id, list, hot) {
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+
+  list.forEach(l => {
+    const div = document.createElement("div");
+    div.className = "row";
+
+    div.innerHTML = `
+      <div>
+        <b>${l.name || l.phone}</b><br/>
+        <span class="small">${l.last_message || ""}</span>
+      </div>
+      <div>
+        <span class="tag ${hot ? "hot" : "warm"}">${l.status}</span>
+        <button class="btn" onclick="openWhats('${l.phone}')">
+          ${hot ? "Llamar" : "Responder"}
+        </button>
+      </div>
+    `;
+
+    el.appendChild(div);
+  });
+}
+
+function renderAll() {
+  const el = document.getElementById("all");
+  el.innerHTML = "";
+
+  leads.forEach(l => {
+    const div = document.createElement("div");
+    div.className = "row";
+
+    div.innerHTML = `
+      <div>${l.name || "-"}</div>
+      <div>${l.phone}</div>
+      <div>${l.status}</div>
+    `;
+
+    el.appendChild(div);
+  });
+}
+
+function openWhats(phone) {
+  window.open("https://wa.me/" + phone, "_blank");
+}
+
+async function runFollowUps() {
+  await fetch(BACKEND + "/v1/wa/followups/run", { method: "POST" });
+  alert("Follow-ups ejecutados");
+  load();
+}
+
+load();
+</script>
+
+</body>
+</html>
